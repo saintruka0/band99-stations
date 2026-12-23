@@ -179,6 +179,7 @@
       <div class="sub">검증된 라디오 채널 편집 · 순서 정렬 · GitHub CDN 즉시 배포</div>
     </div>
     <div class="spacer"></div>
+    <button class="btn hdr" id="btnTestGlobal" onclick="testAllCountries()">🌐 전 국가 일괄 테스트</button>
     <button class="btn hdr" onclick="loadFromCdn()">CDN 새로고침</button>
     <button class="btn hdr" onclick="exportJson()">JSON 다운로드</button>
     <label class="btn hdr" style="margin:0;">
@@ -290,10 +291,13 @@ function renderCountries() {
   Object.keys(db.countries).forEach(cc => { if (!codes.has(cc)) codes.set(cc, cc); });
   bar.innerHTML = '';
   codes.forEach((name, cc) => {
-    const cnt = (db.countries[cc] || []).length;
+    const stations = db.countries[cc] || [];
+    const cnt = stations.length;
+    const failCnt = stations.filter(s => statusMap[s.url] === 'fail').length;
+    const failTag = failCnt > 0 ? `<span style="color:#ff6b6b; margin-left:3px; font-weight:900;">!${failCnt}</span>` : '';
     const btn = document.createElement('button');
     btn.className = 'chip' + (cc === activeCountry ? ' active' : '');
-    btn.innerHTML = `${cc} ${name}<span class="cnt">(${cnt})</span>`;
+    btn.innerHTML = `${cc} ${name}<span class="cnt">(${cnt})</span>${failTag}`;
     btn.onclick = () => {
       activeCountry = cc;
       candidates = [];
@@ -503,14 +507,67 @@ async function testAllCurated() {
   const btn = document.getElementById('btnTestAll');
   btn.disabled = true;
   let okCount = 0;
-  for (const s of list) {
-    renderCurated();
-    const ok = await probeUrl(s.url);
-    if (ok) okCount++;
-    renderCurated();
+  let done = 0;
+  const total = list.length;
+  let cursor = 0;
+  async function worker() {
+    while (cursor < total) {
+      const s = list[cursor++];
+      statusMap[s.url] = 'testing';
+      renderCurated();
+      const ok = await probeUrl(s.url, 5000);
+      if (ok) okCount++;
+      done++;
+      btn.textContent = `테스트중 (${done}/${total})`;
+      renderCountries();
+      renderCurated();
+    }
   }
+  await Promise.all(Array.from({ length: Math.min(5, total) }, worker));
   btn.disabled = false;
-  showToast(`${activeCountry} 테스트 완료: ${okCount}/${list.length} 정상`);
+  btn.textContent = '전체 생존 테스트';
+  showToast(`${activeCountry} 테스트 완료: ${okCount}/${total} 정상`);
+}
+
+async function testAllCountries() {
+  const allItems = [];
+  Object.entries(db.countries).forEach(([cc, list]) => {
+    (list || []).forEach(s => allItems.push({ cc, station: s }));
+  });
+  if (!allItems.length) return showToast('검증할 등록 채널이 없습니다.');
+  const btn = document.getElementById('btnTestGlobal');
+  btn.disabled = true;
+  let done = 0;
+  let okCount = 0;
+  const failedCountries = new Set();
+  const total = allItems.length;
+  let cursor = 0;
+
+  async function worker() {
+    while (cursor < total) {
+      const { cc, station } = allItems[cursor++];
+      statusMap[station.url] = 'testing';
+      if (cc === activeCountry) renderCurated();
+      const ok = await probeUrl(station.url, 5000);
+      if (ok) {
+        okCount++;
+      } else {
+        failedCountries.add(cc);
+      }
+      done++;
+      btn.textContent = `전 국가 테스트 (${done}/${total})`;
+      renderCountries();
+      if (cc === activeCountry) renderCurated();
+    }
+  }
+
+  await Promise.all(Array.from({ length: Math.min(5, total) }, worker));
+  btn.disabled = false;
+  btn.textContent = '🌐 전 국가 일괄 테스트';
+  const failInfo = failedCountries.size > 0
+    ? ` · 실패 국가: ${Array.from(failedCountries).join(', ')}`
+    : ' · 모든 국가 정상!';
+  showToast(`전 국가 테스트 완료: ${okCount}/${total} 정상${failInfo}`);
 }
 
 function removeFailedCurated() {
