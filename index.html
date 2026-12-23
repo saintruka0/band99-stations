@@ -218,11 +218,15 @@
     <section class="panel">
       <div class="panel-title">
         <span>Radio Browser 후보 검색</span>
-        <button class="btn sm primary" id="btnFetchRb" onclick="fetchRadioBrowser()">후보 불러오기</button>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button class="btn sm primary" id="btnFetchRb" onclick="fetchRadioBrowser()">후보 불러오기</button>
+          <button class="btn sm" id="btnTestCandidates" onclick="testAllCandidates()">일괄 테스트</button>
+        </div>
       </div>
-      <div style="display:flex; gap:6px;">
-        <input class="search-input" id="rbFilter" placeholder="후보 목록 내 이름/장르 검색..." oninput="renderCandidates()" />
-        <button class="btn sm" onclick="addTopLiveCandidates()">검증 통과 상위 추가</button>
+      <div style="display:flex; gap:6px; flex-wrap:wrap;">
+        <input class="search-input" style="flex:1; min-width:140px;" id="rbFilter" placeholder="후보 목록 내 이름/장르 검색..." oninput="renderCandidates()" />
+        <button class="btn sm" id="btnOnlyLive" onclick="toggleOnlyLive()">정상만 보기</button>
+        <button class="btn sm" onclick="addTopLiveCandidates()">정상 상위 10개 추가</button>
       </div>
       <div class="list" id="candidateList">
         <div style="font-size:13px; color:var(--soft); padding:12px;">
@@ -559,6 +563,46 @@ async function fetchRadioBrowser() {
   }
 }
 
+let onlyLiveCandidates = false;
+
+function toggleOnlyLive() {
+  onlyLiveCandidates = !onlyLiveCandidates;
+  const btn = document.getElementById('btnOnlyLive');
+  btn.className = 'btn sm' + (onlyLiveCandidates ? ' primary' : '');
+  btn.textContent = onlyLiveCandidates ? '정상만 보기 ON' : '정상만 보기';
+  renderCandidates();
+}
+
+async function testAllCandidates() {
+  if (!candidates.length) return showToast('먼저 [후보 불러오기]를 눌러주세요.');
+  const btn = document.getElementById('btnTestCandidates');
+  btn.disabled = true;
+  let done = 0;
+  let okCount = 0;
+  const total = candidates.length;
+  const CONCURRENCY = 5;
+  let cursor = 0;
+
+  async function worker() {
+    while (cursor < total) {
+      const idx = cursor++;
+      const c = candidates[idx];
+      statusMap[c.url] = 'testing';
+      renderCandidates();
+      const ok = await probeUrl(c.url, 4500);
+      if (ok) okCount++;
+      done++;
+      btn.textContent = `테스트중 (${done}/${total})`;
+      renderCandidates();
+    }
+  }
+
+  await Promise.all(Array.from({ length: Math.min(CONCURRENCY, total) }, worker));
+  btn.disabled = false;
+  btn.textContent = '일괄 테스트';
+  showToast(`후보 일괄 테스트 완료: ${okCount}/${total} 정상`);
+}
+
 function renderCandidates() {
   const el = document.getElementById('candidateList');
   if (!candidates.length) {
@@ -567,7 +611,14 @@ function renderCandidates() {
   }
   const q = (document.getElementById('rbFilter').value || '').trim().toLowerCase();
   const existingUrls = new Set(getCurated(activeCountry).map(s => s.url));
-  const filtered = candidates.filter(c => !q || c.name.toLowerCase().includes(q) || c.genre.toLowerCase().includes(q));
+  const filtered = candidates.filter(c => {
+    if (onlyLiveCandidates && statusMap[c.url] !== 'ok') return false;
+    return !q || c.name.toLowerCase().includes(q) || c.genre.toLowerCase().includes(q);
+  });
+  if (!filtered.length) {
+    el.innerHTML = '<div style="font-size:13px; color:var(--soft); padding:12px;">조건에 맞는 후보가 없습니다.</div>';
+    return;
+  }
   el.innerHTML = filtered.map((c, idx) => {
     const added = existingUrls.has(c.url);
     return `
