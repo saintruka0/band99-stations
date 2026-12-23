@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Band99 — 글로벌 라디오 채널 관리자</title>
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
+  <style>
+    :root {
+      --bg: #b1c3a5;
+      --card: #c3d3b8;
+      --card-alt: #b9cab0;
+      --ink: #0c100c;
+      --soft: #31402e;
+      --border: #2d392a;
+      --ghost: #8fa384;
+      --ok: #1b5e20;
+      --err: #a31c1c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
+    }
+    header {
+      position: sticky; top: 0; z-index: 20;
+      background: var(--ink); color: var(--bg);
+      padding: 12px 18px;
+      display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+      border-bottom: 2px solid var(--border);
+    }
+    header h1 { margin: 0; font-size: 18px; letter-spacing: 0.08em; }
+    header .sub { font-size: 12px; opacity: 0.8; }
+    header .spacer { flex: 1; }
+    .btn {
+      appearance: none;
+      border: 1.8px solid var(--border);
+      background: var(--card);
+      color: var(--ink);
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn:hover { filter: brightness(0.95); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+    .btn.hdr { background: transparent; color: var(--bg); border-color: var(--ghost); }
+    .btn.hdr.publish { background: var(--bg); color: var(--ink); border-color: var(--bg); }
+    .btn.danger { color: var(--err); border-color: var(--err); }
+    .btn.sm { padding: 4px 8px; font-size: 12px; }
+
+    .layout {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 16px;
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 16px;
+    }
+    @media (max-width: 960px) { .layout { grid-template-columns: 1fr; } }
+
+    .panel {
+      background: var(--card);
+      border: 2px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .panel-title {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      font-size: 15px; font-weight: 900;
+      border-bottom: 1.5px solid var(--ghost);
+      padding-bottom: 8px;
+    }
+    .country-bar {
+      max-width: 1320px;
+      margin: 12px auto 0;
+      padding: 0 16px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+    .chip {
+      border: 1.5px solid var(--border);
+      background: var(--card);
+      color: var(--ink);
+      padding: 5px 10px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .chip.active { background: var(--ink); color: var(--bg); }
+    .chip .cnt { opacity: 0.7; font-size: 11px; margin-left: 3px; }
+
+    .row-card {
+      background: var(--card-alt);
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .row-top {
+      display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+    }
+    .slot-num {
+      display: inline-flex; align-items: center; justify-content: center;
+      min-width: 26px; height: 24px;
+      border-radius: 6px;
+      background: var(--ink); color: var(--bg);
+      font-size: 12px; font-weight: 900;
+      padding: 0 6px;
+    }
+    .badge {
+      font-size: 11px; font-weight: 800;
+      padding: 2px 7px; border-radius: 999px;
+      border: 1.2px solid var(--border);
+    }
+    .badge.ok { background: #d4ecd0; color: var(--ok); border-color: var(--ok); }
+    .badge.fail { background: #f3d2d2; color: var(--err); border-color: var(--err); }
+    .badge.testing { background: #eee7c6; color: #6e5600; border-color: #6e5600; }
+
+    .fields {
+      display: grid;
+      grid-template-columns: 1.5fr 0.7fr 1fr 0.6fr;
+      gap: 6px;
+    }
+    .fields input, .fields select, .url-input, .search-input {
+      width: 100%;
+      padding: 6px 8px;
+      border-radius: 6px;
+      border: 1.4px solid var(--border);
+      background: #dce7d5;
+      color: var(--ink);
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+    .url-row { display: flex; gap: 6px; }
+    .list { display: flex; flex-direction: column; gap: 8px; max-height: 68vh; overflow-y: auto; padding-right: 4px; }
+
+    .now-playing {
+      max-width: 1320px; margin: 10px auto 0; padding: 0 16px;
+    }
+    .np-bar {
+      background: var(--card); border: 2px solid var(--border); border-radius: 10px;
+      padding: 8px 12px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+      font-size: 13px; font-weight: 700;
+    }
+    .status-toast {
+      position: fixed; bottom: 18px; right: 18px; z-index: 50;
+      background: var(--ink); color: var(--bg);
+      padding: 10px 16px; border-radius: 10px;
+      font-size: 13px; font-weight: 700;
+      display: none;
+      max-width: 380px;
+    }
+    dialog {
+      background: var(--card); color: var(--ink);
+      border: 2px solid var(--ink); border-radius: 14px;
+      padding: 18px; max-width: 480px; width: 92%;
+    }
+    dialog label { display: block; font-size: 12px; font-weight: 800; margin: 10px 0 4px; }
+    dialog input { width: 100%; padding: 8px; border-radius: 6px; border: 1.5px solid var(--border); background: #dce7d5; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>BAND99 · CHANNEL MANAGER</h1>
+      <div class="sub">검증된 라디오 채널 편집 · 순서 정렬 · GitHub CDN 즉시 배포</div>
+    </div>
+    <div class="spacer"></div>
+    <button class="btn hdr" onclick="loadFromCdn()">CDN 새로고침</button>
+    <button class="btn hdr" onclick="exportJson()">JSON 다운로드</button>
+    <label class="btn hdr" style="margin:0;">
+      JSON 불러오기
+      <input type="file" accept=".json" style="display:none" onchange="importJson(event)" />
+    </label>
+    <button class="btn hdr" onclick="openGhModal()">GitHub 설정</button>
+    <button class="btn hdr publish" id="btnPublish" onclick="publishToGithub()">🚀 GitHub에 배포</button>
+  </header>
+
+  <div class="now-playing">
+    <div class="np-bar">
+      <span>🔊 미리듣기:</span>
+      <span id="npLabel" style="flex:1; color:var(--soft);">재생 중인 채널 없음</span>
+      <button class="btn sm" onclick="stopAudio()">■ 정지</button>
+      <audio id="player" style="display:none"></audio>
+    </div>
+  </div>
+
+  <div class="country-bar" id="countryBar"></div>
+
+  <div class="layout">
+    <!-- Left: Curated ordered list for selected country -->
+    <section class="panel">
+      <div class="panel-title">
+        <span id="curatedHeader">검증된 채널 목록</span>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button class="btn sm" onclick="addCustomStation()">+ 직접 추가</button>
+          <button class="btn sm primary" id="btnTestAll" onclick="testAllCurated()">전체 생존 테스트</button>
+          <button class="btn sm danger" onclick="removeFailedCurated()">실패 일괄 삭제</button>
+        </div>
+      </div>
+      <div class="list" id="curatedList"></div>
+    </section>
+
+    <!-- Right: Radio Browser candidate importer -->
+    <section class="panel">
+      <div class="panel-title">
+        <span>Radio Browser 후보 검색</span>
+        <button class="btn sm primary" id="btnFetchRb" onclick="fetchRadioBrowser()">후보 불러오기</button>
+      </div>
+      <div style="display:flex; gap:6px;">
+        <input class="search-input" id="rbFilter" placeholder="후보 목록 내 이름/장르 검색..." oninput="renderCandidates()" />
+        <button class="btn sm" onclick="addTopLiveCandidates()">검증 통과 상위 추가</button>
+      </div>
+      <div class="list" id="candidateList">
+        <div style="font-size:13px; color:var(--soft); padding:12px;">
+          [후보 불러오기]를 누르면 선택한 국가의 인기 채널 40개를 가져옵니다.<br/>
+          미리듣기로 확인 후 <b>[+ 추가]</b>를 눌러 왼쪽 검증 목록에 넣으세요.
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="status-toast" id="toast"></div>
+
+  <dialog id="ghDialog">
+    <h3 style="margin:0 0 8px;">GitHub 원클릭 배포 설정</h3>
+    <p style="font-size:12.5px; color:var(--soft); margin:0 0 10px;">
+      Personal Access Token(Contents 읽기/쓰기 권한)은 이 브라우저의 <code>localStorage</code>에만 저장됩니다.
+    </p>
+    <label>GitHub 저장소 (owner/repo)</label>
+    <input id="ghRepo" value="saintruka0/band99-stations" />
+    <label>파일 경로</label>
+    <input id="ghPath" value="stations.json" />
+    <label>GitHub Personal Access Token (ghp_... 또는 github_pat_...)</label>
+    <input id="ghToken" type="password" placeholder="토큰 입력" />
+    <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;">
+      <button class="btn" onclick="document.getElementById('ghDialog').close()">닫기</button>
+      <button class="btn primary" onclick="saveGhSettings()">저장</button>
+    </div>
+  </dialog>
+
+<script>
+const DEFAULT_CDN = 'https://saintruka0.github.io/band99-stations/stations.json';
+const QUICK_COUNTRIES = [
+  ['KR','한국'], ['US','미국'], ['IN','인도'], ['JP','일본'],
+  ['CN','중국'], ['TW','대만'], ['GB','영국'], ['DE','독일'],
+  ['FR','프랑스'], ['ES','스페인'], ['BR','브라질'], ['ID','인도네시아'],
+  ['RU','러시아'], ['ZA','남아공'], ['KE','케냐'], ['MA','모로코']
+];
+
+let db = { version: 1, updated_at: new Date().toISOString(), countries: {} };
+let activeCountry = 'KR';
+let candidates = [];
+let statusMap = {}; // url -> 'ok' | 'fail' | 'testing'
+let hlsInstance = null;
+
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.display = 'block';
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(() => { el.style.display = 'none'; }, 3500);
+}
+
+function getCurated(cc) {
+  if (!db.countries[cc]) db.countries[cc] = [];
+  return db.countries[cc];
+}
+
+function renderCountries() {
+  const bar = document.getElementById('countryBar');
+  const codes = new Map(QUICK_COUNTRIES);
+  Object.keys(db.countries).forEach(cc => { if (!codes.has(cc)) codes.set(cc, cc); });
+  bar.innerHTML = '';
+  codes.forEach((name, cc) => {
+    const cnt = (db.countries[cc] || []).length;
+    const btn = document.createElement('button');
+    btn.className = 'chip' + (cc === activeCountry ? ' active' : '');
+    btn.innerHTML = `${cc} ${name}<span class="cnt">(${cnt})</span>`;
+    btn.onclick = () => {
+      activeCountry = cc;
+      candidates = [];
+      renderCountries();
+      renderCurated();
+      renderCandidates();
+    };
+    bar.appendChild(btn);
+  });
+  const customBtn = document.createElement('button');
+  customBtn.className = 'chip';
+  customBtn.textContent = '+ 국가코드';
+  customBtn.onclick = () => {
+    const code = (prompt('2자리 국가 코드를 입력하세요 (예: IT, AU, VN, TH, MX)') || '').trim().toUpperCase();
+    if (/^[A-Z]{2}$/.test(code)) {
+      activeCountry = code;
+      getCurated(code);
+      candidates = [];
+      renderCountries();
+      renderCurated();
+      renderCandidates();
+    }
+  };
+  bar.appendChild(customBtn);
+}
+
+function badgeHtml(url) {
+  const st = statusMap[url];
+  if (st === 'ok') return '<span class="badge ok">LIVE 정상</span>';
+  if (st === 'fail') return '<span class="badge fail">연결 실패</span>';
+  if (st === 'testing') return '<span class="badge testing">테스트중...</span>';
+  return '<span class="badge">미확인</span>';
+}
+
+function renderCurated() {
+  const list = getCurated(activeCountry);
+  document.getElementById('curatedHeader').textContent = `${activeCountry} 검증된 채널 (${list.length}개 · 순서대로 앱에 표시)`;
+  const el = document.getElementById('curatedList');
+  if (!list.length) {
+    el.innerHTML = `<div style="font-size:13px; color:var(--soft); padding:14px;">
+      아직 ${activeCountry}의 검증된 채널이 없습니다.<br/>
+      오른쪽에서 <b>[후보 불러오기]</b>로 채널을 가져오거나 <b>[+ 직접 추가]</b>를 눌러 등록하세요.<br/>
+      <i>(비어 있는 국가는 앱에서 기존 Radio Browser 목록을 자동으로 보여줍니다.)</i>
+    </div>`;
+    return;
+  }
+  el.innerHTML = list.map((s, i) => `
+    <div class="row-card">
+      <div class="row-top">
+        <span class="slot-num">#${i + 1}</span>
+        ${badgeHtml(s.url)}
+        <div style="flex:1"></div>
+        <button class="btn sm" onclick="playUrl('${escapeAttr(s.url)}','${escapeAttr(s.name)}')">▶ 듣기</button>
+        <button class="btn sm" onclick="probeSingle('${escapeAttr(s.url)}')">테스트</button>
+        <button class="btn sm" ${i === 0 ? 'disabled' : ''} onclick="moveStation(${i}, -1)">▲</button>
+        <button class="btn sm" ${i === list.length - 1 ? 'disabled' : ''} onclick="moveStation(${i}, 1)">▼</button>
+        <button class="btn sm danger" onclick="deleteStation(${i})">삭제</button>
+      </div>
+      <div class="fields">
+        <input value="${escapeAttr(s.name)}" placeholder="채널명" onchange="updateField(${i},'name',this.value)" />
+        <input type="number" step="0.1" value="${s.frequency_mhz}" placeholder="MHz" onchange="updateField(${i},'frequency_mhz',parseFloat(this.value)||95.9)" />
+        <input value="${escapeAttr(s.genre || '')}" placeholder="장르" onchange="updateField(${i},'genre',this.value)" />
+        <input value="${escapeAttr(s.source_lang || 'auto')}" placeholder="언어(en/ko)" onchange="updateField(${i},'source_lang',this.value)" />
+      </div>
+      <div class="url-row">
+        <input class="url-input" value="${escapeAttr(s.url)}" placeholder="스트림 URL (mp3/aac/m3u8)" onchange="updateField(${i},'url',this.value)" />
+      </div>
+    </div>
+  `).join('');
+}
+
+function escapeAttr(str) {
+  return String(str || '').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/'/g,'&#39;').replace(/</g,'&lt;');
+}
+
+function updateField(idx, key, val) {
+  const list = getCurated(activeCountry);
+  if (!list[idx]) return;
+  list[idx][key] = val;
+}
+
+function moveStation(idx, delta) {
+  const list = getCurated(activeCountry);
+  const target = idx + delta;
+  if (target < 0 || target >= list.length) return;
+  [list[idx], list[target]] = [list[target], list[idx]];
+  renderCurated();
+}
+
+function deleteStation(idx) {
+  const list = getCurated(activeCountry);
+  list.splice(idx, 1);
+  renderCountries();
+  renderCurated();
+}
+
+function addCustomStation() {
+  const list = getCurated(activeCountry);
+  const freq = Number((88.1 + (list.length * 1.6) % 19.0).toFixed(1));
+  list.push({
+    id: `${activeCountry.toLowerCase()}_${Date.now()}`,
+    name: `${activeCountry} Radio ${list.length + 1}`,
+    city: activeCountry,
+    country: activeCountry,
+    frequency_mhz: freq,
+    genre: 'Pop / Talk',
+    url: 'https://',
+    source_lang: 'auto',
+    curated: true,
+  });
+  renderCountries();
+  renderCurated();
+}
+
+function playUrl(url, name) {
+  stopAudio();
+  const audio = document.getElementById('player');
+  document.getElementById('npLabel').textContent = `연결 중: ${name} (${url})`;
+  if (url.toLowerCase().includes('.m3u8') && window.Hls && Hls.isSupported()) {
+    hlsInstance = new Hls();
+    hlsInstance.loadSource(url);
+    hlsInstance.attachMedia(audio);
+    hlsInstance.on(Hls.Events.MANIFEST_PARSED, () => {
+      audio.play().then(() => {
+        statusMap[url] = 'ok';
+        document.getElementById('npLabel').textContent = `▶ 재생 중: ${name}`;
+        renderCurated(); renderCandidates();
+      }).catch(() => {
+        statusMap[url] = 'fail';
+        document.getElementById('npLabel').textContent = `❌ 재생 실패: ${name}`;
+        renderCurated(); renderCandidates();
+      });
+    });
+    hlsInstance.on(Hls.Events.ERROR, (_, data) => {
+      if (data.fatal) {
+        statusMap[url] = 'fail';
+        document.getElementById('npLabel').textContent = `❌ HLS 오류: ${name}`;
+        renderCurated(); renderCandidates();
+      }
+    });
+  } else {
+    audio.src = url;
+    audio.play().then(() => {
+      statusMap[url] = 'ok';
+      document.getElementById('npLabel').textContent = `▶ 재생 중: ${name}`;
+      renderCurated(); renderCandidates();
+    }).catch(() => {
+      statusMap[url] = 'fail';
+      document.getElementById('npLabel').textContent = `❌ 재생 실패 (브라우저 차단/오프라인): ${name}`;
+      renderCurated(); renderCandidates();
+    });
+  }
+}
+
+function stopAudio() {
+  const audio = document.getElementById('player');
+  audio.pause();
+  audio.removeAttribute('src');
+  audio.load();
+  if (hlsInstance) { hlsInstance.destroy(); hlsInstance = null; }
+  document.getElementById('npLabel').textContent = '재생 중인 채널 없음';
+}
+
+function probeUrl(url, timeoutMs = 6000) {
+  return new Promise(resolve => {
+    statusMap[url] = 'testing';
+    const a = new Audio();
+    a.muted = true;
+    a.preload = 'metadata';
+    let done = false;
+    let hls = null;
+    const finish = (ok) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      a.pause(); a.src = '';
+      if (hls) { hls.destroy(); hls = null; }
+      statusMap[url] = ok ? 'ok' : 'fail';
+      resolve(ok);
+    };
+    const timer = setTimeout(() => finish(false), timeoutMs);
+    a.addEventListener('canplay', () => finish(true), { once: true });
+    a.addEventListener('loadeddata', () => finish(true), { once: true });
+    a.addEventListener('error', () => finish(false), { once: true });
+    if (url.toLowerCase().includes('.m3u8') && window.Hls && Hls.isSupported()) {
+      hls = new Hls();
+      hls.loadSource(url);
+      hls.attachMedia(a);
+      hls.on(Hls.Events.MANIFEST_PARSED, () => finish(true));
+      hls.on(Hls.Events.ERROR, (_, d) => { if (d.fatal) finish(false); });
+    } else {
+      a.src = url;
+      a.load();
+    }
+  });
+}
+
+async function probeSingle(url) {
+  renderCurated(); renderCandidates();
+  await probeUrl(url);
+  renderCurated(); renderCandidates();
+}
+
+async function testAllCurated() {
+  const list = getCurated(activeCountry);
+  if (!list.length) return;
+  const btn = document.getElementById('btnTestAll');
+  btn.disabled = true;
+  let okCount = 0;
+  for (const s of list) {
+    renderCurated();
+    const ok = await probeUrl(s.url);
+    if (ok) okCount++;
+    renderCurated();
+  }
+  btn.disabled = false;
+  showToast(`${activeCountry} 테스트 완료: ${okCount}/${list.length} 정상`);
+}
+
+function removeFailedCurated() {
+  const list = getCurated(activeCountry);
+  const before = list.length;
+  db.countries[activeCountry] = list.filter(s => statusMap[s.url] !== 'fail');
+  const removed = before - db.countries[activeCountry].length;
+  renderCountries();
+  renderCurated();
+  showToast(`연결 실패 채널 ${removed}개 삭제 완료`);
+}
+
+async function fetchRadioBrowser() {
+  const btn = document.getElementById('btnFetchRb');
+  btn.disabled = true;
+  btn.textContent = '불러오는 중...';
+  try {
+    const res = await fetch(`https://de1.api.radio-browser.info/json/stations/bycountrycodeexact/${activeCountry}?limit=40&order=clickcount&reverse=true&hidebroken=true`);
+    const rows = await res.json();
+    const seen = new Set();
+    candidates = [];
+    for (const r of rows) {
+      const url = (r.url_resolved || r.url || '').trim();
+      if (!url || !url.startsWith('http') || seen.has(url)) continue;
+      seen.add(url);
+      const name = (r.name || 'Radio').trim().replace(/\s+/g, ' ');
+      const freqMatch = name.match(/(8[7-9]|9\d|10[0-8])\.\d/);
+      const freq = freqMatch ? parseFloat(freqMatch[0]) : Number((88.1 + (candidates.length * 1.4) % 19.5).toFixed(1));
+      candidates.push({
+        id: r.stationuuid || `${activeCountry}_${candidates.length}`,
+        name,
+        city: (r.state || r.country || activeCountry).trim(),
+        country: activeCountry,
+        frequency_mhz: freq,
+        genre: (r.tags || '').split(',').slice(0, 2).join(' / ') || 'Radio',
+        url,
+        source_lang: 'auto',
+        curated: true,
+        bitrate: r.bitrate || 0,
+        codec: r.codec || '',
+      });
+    }
+    renderCandidates();
+    showToast(`${activeCountry} 후보 ${candidates.length}개 불러옴`);
+  } catch (e) {
+    showToast('Radio Browser 조회 실패: ' + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '후보 불러오기';
+  }
+}
+
+function renderCandidates() {
+  const el = document.getElementById('candidateList');
+  if (!candidates.length) {
+    el.innerHTML = '<div style="font-size:13px; color:var(--soft); padding:12px;">[후보 불러오기]를 눌러 채널을 탐색하세요.</div>';
+    return;
+  }
+  const q = (document.getElementById('rbFilter').value || '').trim().toLowerCase();
+  const existingUrls = new Set(getCurated(activeCountry).map(s => s.url));
+  const filtered = candidates.filter(c => !q || c.name.toLowerCase().includes(q) || c.genre.toLowerCase().includes(q));
+  el.innerHTML = filtered.map((c, idx) => {
+    const added = existingUrls.has(c.url);
+    return `
+      <div class="row-card">
+        <div class="row-top">
+          <strong style="font-size:13px;">${escapeAttr(c.name)}</strong>
+          <span style="font-size:11px; color:var(--soft);">${c.codec} ${c.bitrate ? c.bitrate + 'k' : ''}</span>
+          ${badgeHtml(c.url)}
+          <div style="flex:1"></div>
+          <button class="btn sm" onclick="playUrl('${escapeAttr(c.url)}','${escapeAttr(c.name)}')">▶</button>
+          <button class="btn sm" onclick="probeSingle('${escapeAttr(c.url)}')">테스트</button>
+          <button class="btn sm primary" ${added ? 'disabled' : ''} onclick="addCandidate(${candidates.indexOf(c)})">${added ? '추가됨' : '+ 추가'}</button>
+        </div>
+        <div style="font-size:11.5px; color:var(--soft); word-break:break-all;">${escapeAttr(c.url)}</div>
+      </div>
+    `;
+  }).join('');
+}
+
+function addCandidate(idx) {
+  const c = candidates[idx];
+  if (!c) return;
+  const list = getCurated(activeCountry);
+  if (list.some(s => s.url === c.url)) return;
+  const { bitrate, codec, ...clean } = c;
+  list.push({ ...clean });
+  renderCountries();
+  renderCurated();
+  renderCandidates();
+}
+
+async function addTopLiveCandidates() {
+  if (!candidates.length) return showToast('먼저 [후보 불러오기]를 눌러주세요.');
+  const list = getCurated(activeCountry);
+  let added = 0;
+  for (const c of candidates) {
+    if (added >= 10) break;
+    if (list.some(s => s.url === c.url)) continue;
+    const ok = statusMap[c.url] === 'ok' ? true : await probeUrl(c.url, 4500);
+    renderCandidates();
+    if (ok) {
+      const { bitrate, codec, ...clean } = c;
+      list.push({ ...clean });
+      added++;
+      renderCountries();
+      renderCurated();
+    }
+  }
+  showToast(`검증 통과 채널 ${added}개를 자동 추가했습니다!`);
+}
+
+async function loadFromCdn() {
+  try {
+    const res = await fetch(`${DEFAULT_CDN}?t=${Date.now()}`);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    if (data && data.countries) {
+      db = data;
+      renderCountries();
+      renderCurated();
+      showToast('CDN에서 최신 stations.json을 불러왔습니다.');
+    }
+  } catch (e) {
+    showToast('CDN 로드 대기 중(최초 배포 1~2분 소요 가능): ' + e.message);
+  }
+}
+
+function exportJson() {
+  db.updated_at = new Date().toISOString();
+  const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'stations.json';
+  a.click();
+}
+
+function importJson(ev) {
+  const file = ev.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const parsed = JSON.parse(reader.result);
+      if (!parsed.countries) throw new Error('countries 필드가 없습니다.');
+      db = parsed;
+      renderCountries();
+      renderCurated();
+      showToast('JSON 불러오기 완료!');
+    } catch (e) {
+      showToast('JSON 파싱 오류: ' + e.message);
+    }
+  };
+  reader.readAsText(file);
+}
+
+function openGhModal() {
+  document.getElementById('ghRepo').value = localStorage.getItem('band99_gh_repo') || 'saintruka0/band99-stations';
+  document.getElementById('ghPath').value = localStorage.getItem('band99_gh_path') || 'stations.json';
+  document.getElementById('ghToken').value = localStorage.getItem('band99_gh_token') || '';
+  document.getElementById('ghDialog').showModal();
+}
+
+function saveGhSettings() {
+  localStorage.setItem('band99_gh_repo', document.getElementById('ghRepo').value.trim());
+  localStorage.setItem('band99_gh_path', document.getElementById('ghPath').value.trim());
+  localStorage.setItem('band99_gh_token', document.getElementById('ghToken').value.trim());
+  document.getElementById('ghDialog').close();
+  showToast('GitHub 설정이 저장되었습니다.');
+}
+
+async function publishToGithub() {
+  const repo = localStorage.getItem('band99_gh_repo') || 'saintruka0/band99-stations';
+  const path = localStorage.getItem('band99_gh_path') || 'stations.json';
+  const token = localStorage.getItem('band99_gh_token') || '';
+  if (!token) {
+    openGhModal();
+    return showToast('먼저 GitHub Token을 입력해 주세요.');
+  }
+  const btn = document.getElementById('btnPublish');
+  btn.disabled = true;
+  btn.textContent = '배포 중...';
+  try {
+    db.updated_at = new Date().toISOString();
+    const apiUrl = `https://api.github.com/repos/${repo}/contents/${path}`;
+    const headers = {
+      'Authorization': `Bearer ${token}`,
+      'Accept': 'application/vnd.github+json',
+      'Content-Type': 'application/json',
+    };
+    let sha = undefined;
+    const getRes = await fetch(apiUrl, { headers });
+    if (getRes.ok) {
+      const existing = await getRes.json();
+      sha = existing.sha;
+    }
+    const jsonStr = JSON.stringify(db, null, 2);
+    const b64 = btoa(unescape(encodeURIComponent(jsonStr)));
+    const putRes = await fetch(apiUrl, {
+      method: 'PUT',
+      headers,
+      body: JSON.stringify({
+        message: `Update Band99 curated stations (${new Date().toISOString()})`,
+        content: b64,
+        sha,
+      }),
+    });
+    if (!putRes.ok) {
+      const err = await putRes.text();
+      throw new Error(`HTTP ${putRes.status}: ${err.slice(0, 120)}`);
+    }
+    showToast('🚀 GitHub CDN 배포 완료! 1분 내 모든 Band99 앱에 반영됩니다.');
+  } catch (e) {
+    showToast('배포 실패: ' + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '🚀 GitHub에 배포';
+  }
+}
+
+renderCountries();
+renderCurated();
+loadFromCdn();
+</script>
+</body>
+</html>
