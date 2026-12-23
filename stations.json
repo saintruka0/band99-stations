@@ -1,0 +1,137 @@
+{
+  "version": 1,
+  "updated_at": "2026-12-23T19:15:00+09:00",
+  "countries": {
+    "US": [
+      {
+        "id": "kcrw",
+        "name": "KCRW 89.9",
+        "city": "Santa Monica, CA",
+        "country": "US",
+        "frequency_mhz": 89.9,
+        "genre": "Eclectic / DJ + NPR",
+        "url": "https://streams.kcrw.com/kcrw_mp3",
+        "source_lang": "en",
+        "curated": true
+      },
+      {
+        "id": "kexp",
+        "name": "KEXP 90.3",
+        "city": "Seattle, WA",
+        "country": "US",
+        "frequency_mhz": 90.3,
+        "genre": "Indie Rock / Live DJ",
+        "url": "https://kexp.streamguys1.com/kexp160.aac",
+        "source_lang": "en",
+        "curated": true
+      },
+      {
+        "id": "wnyc",
+        "name": "WNYC 93.9",
+        "city": "New York, NY",
+        "country": "US",
+        "frequency_mhz": 93.9,
+        "genre": "Public Radio / Talk",
+        "url": "https://fm939.wnyc.org/wnycfm",
+        "source_lang": "en",
+        "curated": true
+      },
+      {
+        "id": "somafm",
+        "name": "SomaFM Groove",
+        "city": "San Francisco, CA",
+        "country": "US",
+        "frequency_mhz": 102.5,
+        "genre": "Ambient / Electronic",
+        "url": "https://ice1.somafm.com/groovesalad-128-mp3",
+        "source_lang": "en",
+        "curated": true
+      }
+    ],
+    "JP": [
+      {
+        "id": "replaynews_ja",
+        "name": "REPLAY NEWS JP 81.3",
+        "city": "Tokyo, JP",
+        "country": "JP",
+        "frequency_mhz": 81.3,
+        "genre": "News / Japanese Talk",
+        "url": "https://replaynewsja.ice.infomaniak.ch/replaynewsja-128.mp3",
+        "source_lang": "ja",
+        "curated": true
+      },
+      {
+        "id": "fred_jp",
+        "name": "Fred Film Radio JP 84.7",
+        "city": "Tokyo / Venice",
+        "country": "JP",
+        "frequency_mhz": 84.7,
+        "genre": "Culture / Japanese Talk",
+        "url": "https://s10.webradio-hosting.com/proxy/fredradiojp/stream",
+        "source_lang": "ja",
+        "curated": true
+      },
+      {
+        "id": "shonan_fm",
+        "name": "Shonan Beach FM 78.9",
+        "city": "Zushi / Hayama, JP",
+        "country": "JP",
+        "frequency_mhz": 78.9,
+        "genre": "Community FM / DJ + Jazz",
+        "url": "http://shonanbeachfm.out.airtime.pro:8000/shonanbeachfm_a",
+        "source_lang": "ja",
+        "curated": true
+      },
+      {
+        "id": "fm_kahoku",
+        "name": "FM Kahoku 78.7",
+        "city": "Kahoku, Ishikawa, JP",
+        "country": "JP",
+        "frequency_mhz": 78.7,
+        "genre": "Community FM / J-Pop + DJ",
+        "url": "http://radio.kahoku.net:8000/;",
+        "source_lang": "ja",
+        "curated": true
+      }
+    ],
+    "ZA": [
+      {
+        "id": "za_947",
+        "name": "947 Joburg 94.7",
+        "city": "Johannesburg, ZA",
+        "country": "ZA",
+        "frequency_mhz": 94.7,
+        "genre": "Pop / Live DJ",
+        "url": "https://22353.live.streamtheworld.com/FM947AAC_SC",
+        "source_lang": "en",
+        "curated": true
+      }
+    ],
+    "KE": [
+      {
+        "id": "ke_capital",
+        "name": "Capital FM 98.4",
+        "city": "Nairobi, KE",
+        "country": "KE",
+        "frequency_mhz": 98.4,
+        "genre": "Afropop / News & DJ",
+        "url": "https://atunwadigital.streamguys1.com/capitalfm",
+        "source_lang": "en",
+        "curated": true
+      }
+    ],
+    "MA": [
+      {
+        "id": "ma_aswat",
+        "name": "Radio Aswat 104.3",
+        "city": "Casablanca, MA",
+        "country": "MA",
+        "frequency_mhz": 104.3,
+        "genre": "Talk / Arabic & French",
+        "url": "https://broadcast.ice.infomaniak.ch/aswat-high.mp3",
+        "source_lang": "auto",
+        "curated": true
+      }
+    ]
+  }
+}
